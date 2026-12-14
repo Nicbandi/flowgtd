@@ -196,11 +196,20 @@ nav{flex:none;background:var(--sheet);border-top:1px solid var(--line)}
 .btnrow{display:flex;gap:8px;flex-wrap:wrap}
 
 /* ---------- form ---------- */
-label.f{display:block;margin-bottom:12px}
-label.f .lb{font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:var(--faint);font-weight:700;margin-bottom:5px}
+label.f,div.f{display:block;margin-bottom:12px}
+label.f .lb,div.f .lb{font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:var(--faint);font-weight:700;margin-bottom:5px}
 input.t,textarea.t,select.t{width:100%;background:var(--sheet);border:1px solid var(--line);border-radius:11px;
   padding:10px 12px;outline:none;font-size:16px}
 textarea.t{min-height:72px;resize:vertical;font-size:15px}
+/* azioni del nuovo progetto: una casella per riga, ne resta sempre una vuota in fondo */
+.arows{display:flex;flex-direction:column;gap:6px}
+.arow{display:flex;align-items:center;gap:9px;background:var(--sheet);border:1px solid var(--line);border-radius:11px;padding:0 3px 0 12px}
+.arow:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.arow .dot{flex:none;width:17px;height:17px;border-radius:50%;border:1.8px solid var(--line)}
+.arow.new .dot{border-style:dashed}
+.arow input{flex:1;min-width:0;border:0;background:transparent;color:inherit;padding:10px 0;font-size:16px;outline:none}
+.arow .icon-btn{flex:none;width:32px;height:32px}
+.arow.new .icon-btn{visibility:hidden}
 input.t:focus,textarea.t:focus,select.t:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
 
 /* ---------- modal ---------- */
@@ -970,7 +979,7 @@ function renderSync(){
 }
 
 /* ============ diagnostica ============ */
-var BUILD="51 — 6 dic 2026";
+var BUILD="52 — 14 dic 2026";
 var LOG=[];
 function showFatal(msg){
   LOG.push(msg);
@@ -1176,7 +1185,6 @@ function readRec(c,orig,pre){
 
 /* ---- azioni di progetto: nascono sempre "da smistare"; lista, contesto, tempo
    ed energia li sceglie l'utente smistandole, mai valori predefiniti ---- */
-function linesOf(id){ var e=document.getElementById(id); return e?e.value.split(/\n/).map(function(x){return x.trim();}).filter(Boolean):[]; }
 function addPlanned(pid,titles){
   titles.forEach(function(t){ putDoc("items",{id:uid(),title:t,list:"project",projectId:pid,createdAt:Date.now()}); });
 }
@@ -1888,14 +1896,14 @@ function mWizard(){
     var act=state.projects.filter(function(p){return p.status==="active";});
     body=subj+'<div class="qhead">Serve più di un\'azione?</div><div class="qhelp">Se per chiuderla servono due o più passi, in GTD è un <b>progetto</b>.</div>'+
       opt("w_single","No, basta un\'azione","Una sola mossa e la cosa è chiusa.")+
-      opt("w_isprj","Sì, crea un nuovo progetto","Gli darai un nome e un risultato desiderato.")+
+      opt("w_isprj","Sì, crea un nuovo progetto","Gli darai un nome e, se vuoi, le sue azioni.")+
       (act.length?opt("w_link","Fa parte di un progetto esistente","Scegli a quale progetto collegarla."):"");
   }
   else if(w.step==="newprj"){
-    body=subj+'<div class="qhead">Nuovo progetto</div><div class="qhelp">Il nome descrive il risultato, non il primo passo. Il risultato desiderato è facoltativo ma aiuta a capire quando è finito.</div>'+
-      '<label class="f"><div class="lb">Nome del progetto</div><input class="t" id="w_pname" value="'+esc(w.d.title)+'"></label>'+
-      '<label class="f"><div class="lb">Risultato desiderato (facoltativo)</div><input class="t" id="w_outcome" value="'+esc(w.d.outcome)+'" placeholder="Come sarà il mondo quando sarà finito"></label>'+
-      '<label class="f"><div class="lb">Azioni del progetto (facoltative)</div><textarea class="t" id="w_pmore" placeholder="Una per riga: finiscono in \u00abDa smistare\u00bb"></textarea></label>'+
+    body=subj+'<div class="qhead">Nuovo progetto</div><div class="qhelp">Il nome descrive il risultato, non il primo passo.</div>'+
+      '<label class="f"><div class="lb">Nome del progetto</div><input class="t" id="w_pname" value="'+esc(w.d.title)+'" enterkeyhint="next"></label>'+
+      actRows("w")+
+      '<p class="hint">Invio per passare alla successiva. Finiscono in \u00abDa smistare\u00bb dentro il progetto.</p>'+
       (w.d.note?'<p class="hint">Le note della cattura diventano materiale di consultazione del progetto.</p>':"")+
       '<p class="hint">Alla conferma il chiarimento finisce e si apre la scheda del progetto. Finch\u00e9 non avr\u00e0 una prossima azione risulter\u00e0 <b>fermo</b>.</p>'+
       '<button class="btn pri full" data-act="w_mkprj">Crea il progetto</button>';
@@ -2356,12 +2364,88 @@ function mPrj(){
 function mNewPrj(){
   return sheetHead("Nuovo progetto")+'<div class="sbody">'+
    '<div class="qhelp">Un progetto è qualsiasi risultato che richiede più di un\'azione ed è chiudibile entro un anno.</div>'+
-   '<label class="f"><div class="lb">Nome del progetto</div><input class="t" id="np_title" placeholder="Es. Rinnovare il passaporto"></label>'+
-   '<label class="f"><div class="lb">Risultato desiderato</div><textarea class="t" id="np_out" placeholder="Come sarà il mondo quando sarà finito"></textarea></label>'+
-   '<label class="f"><div class="lb">Azioni del progetto (facoltative)</div><textarea class="t" id="np_actions" style="min-height:110px" placeholder="Una per riga, senza filtrare"></textarea></label>'+
-   '<p class="hint">Finiscono in \u00abDa smistare\u00bb dentro il progetto. Subito dopo le smisti una a una, scegliendo tu lista, contesto, tempo ed energia.</p>'+
+   '<label class="f"><div class="lb">Nome del progetto</div><input class="t" id="np_title" placeholder="Es. Rinnovare il passaporto" enterkeyhint="next"></label>'+
+   actRows("np")+
+   '<p class="hint">Scrivile senza filtrare: Invio per passare alla successiva, e se incolli un elenco ogni riga diventa un\u2019azione. Finiscono in \u00abDa smistare\u00bb dentro il progetto e subito dopo le smisti una a una.</p>'+
    "</div>"+'<div class="sfoot"><button class="btn pri full" data-act="np_save">Crea progetto</button></div>';
 }
+/* --- righe delle azioni del nuovo progetto (dal pulsante "np" e dal chiarimento "w") ---
+   Una casella per azione; in fondo ne resta sempre una vuota. Il testo vive in acts (nella scheda
+   o nel chiarimento), cosi' un ridisegno della scheda non perde righe. Mentre scrivi la casella
+   non viene ridisegnata (le tastiere che compongono, come Gboard, non perdono lettere):
+   la riga nuova in fondo si aggiunge a parte. */
+function actOwner(pre){ return pre==="w"?(state.wiz&&state.wiz.d):state.modal; }
+function actNew(pre){ var o=actOwner(pre); o.actsK=(o.actsK||0)+1; return {k:o.actsK,t:""}; }
+function actsOf(pre){ var o=actOwner(pre); if(!o) return [];
+  if(!o.acts||!o.acts.length) o.acts=[actNew(pre)]; return o.acts; }
+function actTexts(pre){ var out=[];
+  actsOf(pre).forEach(function(r){ r.t.split(/\n/).forEach(function(x){ x=x.trim(); if(x) out.push(x); }); });
+  return out; }
+function actCountTxt(n){ return n?"\u00b7 "+n:"(facoltative)"; }
+function actRow(pre,r,i,last){
+  return '<div class="arow'+(last?" new":"")+'"><span class="dot" aria-hidden="true"></span>'+
+    '<input id="'+pre+'_a'+r.k+'" data-arow="'+pre+'" data-k="'+r.k+'" value="'+esc(r.t)+'" placeholder="'+
+      (i?"Aggiungi un\u2019altra azione\u2026":"Prima azione, comincia con un verbo\u2026")+'" aria-label="Azione '+(i+1)+'" enterkeyhint="next" autocomplete="off">'+
+    '<button class="icon-btn" type="button" data-act="arow_del" data-v="'+pre+'" data-id="'+r.k+'" aria-label="Togli questa azione" tabindex="-1">'+ICO.x+"</button></div>";
+}
+function actRows(pre){
+  var a=actsOf(pre);
+  return '<div class="f"><div class="lb">Azioni del progetto <span id="'+pre+'_acount">'+actCountTxt(actTexts(pre).length)+"</span></div>"+
+    '<div class="arows" id="'+pre+'_arows">'+a.map(function(r,i){ return actRow(pre,r,i,i===a.length-1); }).join("")+"</div></div>";
+}
+function actFocus(pre,k,atStart){ var e=document.getElementById(pre+"_a"+k); if(!e) return;
+  e.focus(); try{ var p=atStart?0:e.value.length; e.setSelectionRange(p,p); }catch(x){} }
+function actIdx(inp){ var k=+inp.getAttribute("data-k");
+  return actsOf(inp.getAttribute("data-arow")).findIndex(function(r){ return r.k===k; }); }
+function actInput(inp){
+  var pre=inp.getAttribute("data-arow"), a=actsOf(pre), i=actIdx(inp); if(i<0) return;
+  a[i].t=inp.value;
+  if(i===a.length-1&&inp.value!==""){                       // si scrive nell'ultima: ne compare una vuota sotto
+    var r=actNew(pre); a.push(r);
+    var box=document.getElementById(pre+"_arows");
+    if(box){ if(box.lastElementChild) box.lastElementChild.classList.remove("new");
+      box.insertAdjacentHTML("beforeend",actRow(pre,r,a.length-1,true)); }
+  }
+  var c=document.getElementById(pre+"_acount"); if(c) c.textContent=actCountTxt(actTexts(pre).length);
+}
+function actRemove(pre,k){
+  var a=actsOf(pre), i=a.findIndex(function(r){ return r.k===k; });
+  if(i<0||i===a.length-1) return null;                       // l'ultima, vuota, resta sempre
+  a.splice(i,1); renderModal(); return a[i]||null;
+}
+function actKey(e){
+  var inp=e.target, pre=inp.getAttribute("data-arow"), a=actsOf(pre), i=actIdx(inp); if(i<0) return;
+  if(e.key==="Enter"){ e.preventDefault(); if(e.isComposing) return;
+    if(a[i+1]) actFocus(pre,a[i+1].k,true); return; }
+  if(e.key==="ArrowDown"&&a[i+1]){ e.preventDefault(); actFocus(pre,a[i+1].k); return; }
+  if(e.key==="ArrowUp"&&i>0){ e.preventDefault(); actFocus(pre,a[i-1].k); return; }
+  if(e.key==="Backspace"&&inp.value===""&&i>0){             // casella vuota: torna alla precedente
+    e.preventDefault(); var prev=a[i-1].k;
+    if(i<a.length-1) actRemove(pre,a[i].k);
+    actFocus(pre,prev); }
+}
+function actPaste(e){
+  var inp=e.target, txt=(e.clipboardData||window.clipboardData).getData("text")||"";
+  if(!/\n/.test(txt)) return;                                // una riga sola: incolla normale
+  var lines=txt.split(/\r?\n/).map(function(x){ return x.trim(); }).filter(Boolean); if(!lines.length) return;
+  e.preventDefault();
+  var pre=inp.getAttribute("data-arow"), a=actsOf(pre), i=actIdx(inp); if(i<0) return;
+  var v=inp.value, s=inp.selectionStart==null?v.length:inp.selectionStart, en=inp.selectionEnd==null?v.length:inp.selectionEnd;
+  a[i].t=v.slice(0,s)+lines[0]+v.slice(en); inp.value=a[i].t;
+  var add=lines.slice(1).map(function(x){ var r=actNew(pre); r.t=x; return r; });
+  a.splice.apply(a,[i+1,0].concat(add));
+  if(a[a.length-1].t!=="") a.push(actNew(pre));
+  renderModal(); actFocus(pre,(add.length?add[add.length-1]:a[i]).k);
+}
+document.addEventListener("input",function(e){ if(e.target&&e.target.getAttribute&&e.target.getAttribute("data-arow")) actInput(e.target); });
+document.addEventListener("keydown",function(e){
+  var t=e.target; if(!t||!t.getAttribute) return;
+  if(t.getAttribute("data-arow")){ actKey(e); return; }
+  if(e.key==="Enter"&&!e.isComposing&&(t.id==="np_title"||t.id==="w_pname")){  // dal nome si scende alla prima azione
+    var pre=t.id==="np_title"?"np":"w", a=actsOf(pre); if(a[0]){ e.preventDefault(); actFocus(pre,a[0].k); } }
+});
+document.addEventListener("paste",function(e){ if(e.target&&e.target.getAttribute&&e.target.getAttribute("data-arow")) actPaste(e); });
+
 function askNextAction(p){
   var cur=prj(p.id); if(!cur||cur.status!=="active"||activeOf(p.id).length) return;
   open({t:"nextfor",id:p.id});
@@ -2640,6 +2724,7 @@ document.addEventListener("click",function(ev){
   if(a==="edit"){open({t:"edit",id:id,fromView:!!(state.modal&&state.modal.t==="view")});return;}
   if(a==="openprj"){open({t:"prj",id:id,fromSearch:!!(state.modal&&state.modal.t==="search")});return;}
   if(a==="newprj"){open({t:"newprj"});return;}
+  if(a==="arow_del"){ var nx=actRemove(v,+id); if(nx) actFocus(v,nx.k); return; }
   if(a==="toggle"){var it=state.items.find(function(x){return x.id===id;});
     if(it) withUndo(function(){ completeItem(it); }, it.list==="done"?"Riaperta":"Completata"); return;}
   if(a==="restore"){ withUndo(function(){ restoreItem(id); }); return; }
@@ -2675,8 +2760,8 @@ document.addEventListener("click",function(ev){
   if(a==="w_link"){ wgo("linkprj"); return; }
   if(a==="w_mkprj"){
     if(w.busy) return; w.busy=true;                        // doppio tocco: un solo progetto
-    var pn=val("w_pname")||w.d.title; w.d.outcome=val("w_outcome");
-    var more=linesOf("w_pmore"), pid=uid(), deps=["projects/"+pid], note=w.d.note;
+    var pn=val("w_pname")||w.d.title;
+    var more=actTexts("w"), pid=uid(), deps=["projects/"+pid], note=w.d.note;
     inBatch(function(){
       putDoc("projects",{id:pid,title:pn,outcome:w.d.outcome,status:"active",createdAt:Date.now()});
       addPlanned(pid,more);
@@ -2790,9 +2875,9 @@ document.addEventListener("click",function(ev){
   if(a==="p_del"){deleteProject(state.modal.id);return;}
   if(a==="np_save"){
     var ti=val("np_title"); if(!ti){toast("Serve un nome");return;}
-    var pid2=uid(), nout=val("np_out"), acts=linesOf("np_actions");
+    var pid2=uid(), acts=actTexts("np");
     inBatch(function(){
-      putDoc("projects",{id:pid2,title:ti,outcome:nout,status:"active",createdAt:Date.now()});
+      putDoc("projects",{id:pid2,title:ti,outcome:"",status:"active",createdAt:Date.now()});
       addPlanned(pid2,acts);
     });
     open({t:"prj",id:pid2});
