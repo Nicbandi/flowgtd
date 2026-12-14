@@ -979,7 +979,7 @@ function renderSync(){
 }
 
 /* ============ diagnostica ============ */
-var BUILD="52 — 14 dic 2026";
+var BUILD="53 — 14 dic 2026";
 var LOG=[];
 function showFatal(msg){
   LOG.push(msg);
@@ -1779,11 +1779,24 @@ function vReview(){
 function stat(v,l,w){return '<div class="stat '+(w?"warn":"")+'"><b>'+esc(v)+"</b><span>"+esc(l)+"</span></div>";}
 
 /* ============ modali ============ */
-/* Se nel campo azioni del progetto c'e' del testo non confermato, diventa
-   un'azione invece di essere buttato via quando la scheda cambia o si chiude. */
+/* Quando la scheda del progetto cambia (Smista, apri un'azione, materiale) o si chiude:
+   - nome, risultato, stato e area valgono subito, anche senza premere Fine;
+     solo "Completato" passa da Fine, che chiede cosa fare delle azioni aperte;
+   - il testo non confermato nel campo azioni diventa un'azione invece di essere buttato via. */
 function flushPrjDraft(){
   if(!state.modal||state.modal.t!=="prj")return;
-  var n=document.getElementById("p_add");
+  var p=prj(state.modal.id); if(!p)return;                // progetto eliminato: niente da salvare
+  var g=function(id){return document.getElementById(id);};
+  var ti=g("p_title"), ou=g("p_out"), st=g("p_status"), ar=g("p_area");
+  if(ti){
+    var c=clone(p), ch=false, nt=ti.value.trim();
+    if(nt&&nt!==p.title){ c.title=nt; ch=true; }
+    if(ou&&ou.value.trim()!==(p.outcome||"")){ c.outcome=ou.value.trim(); ch=true; }
+    if(ar&&ar.value!==(p.areaId||"")){ c.areaId=ar.value; ch=true; }
+    if(st&&st.value!==p.status&&st.value!=="done"){ c.status=st.value; delete c.doneAt; ch=true; }
+    if(ch) putDoc("projects",c);
+  }
+  var n=g("p_add");
   if(!n||!n.value.trim())return;
   var txt=n.value.trim(); n.value="";
   putDoc("items",{id:uid(),title:txt,list:"project",projectId:state.modal.id,createdAt:Date.now()});
