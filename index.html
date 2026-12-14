@@ -979,7 +979,7 @@ function renderSync(){
 }
 
 /* ============ diagnostica ============ */
-var BUILD="54 — 14 dic 2026";
+var BUILD="55 — 14 dic 2026";
 var LOG=[];
 function showFatal(msg){
   LOG.push(msg);
@@ -1569,7 +1569,8 @@ function itemRow(i,ctx){
   var p=i.projectId?prj(i.projectId):null;
   var tags="";
   // dentro il progetto: si vede in quale lista è finita. Fuori: si vede a quale progetto appartiene.
-  if(ctx.inProject||ctx.showList) tags+=listTag(i.list);
+  if(ctx.bare){}                                       // lista gia' raggruppata: niente etichette ridondanti
+  else if(ctx.inProject||ctx.showList) tags+=listTag(i.list);
   else if(i.list!=="next"&&i.list!=="done"&&i.list!=="calendar") tags+=listTag(i.list);
   if(i.context) tags+='<span class="tag ctx">'+esc(i.context)+"</span>";
   if(i.time||i.energy){
@@ -1581,7 +1582,7 @@ function itemRow(i,ctx){
   }
   if(i.date) tags+='<span class="tag '+(isLate(i.date)?"late":"due")+'">'+esc(fmtDate(i.date)+(i.start?" "+i.start:""))+"</span>";
   if(i.rec&&i.rec.unit&&i.list!=="done") tags+='<span class="tag">'+esc(recLabel(i.rec))+"</span>";
-  if(!ctx.inProject&&p) tags+='<span class="tag prj">'+(p.focus&&p.status==="active"?"\u2605 ":"")+esc(p.title)+"</span>";
+  if(!ctx.inProject&&!ctx.bare&&p) tags+='<span class="tag prj">'+(p.focus&&p.status==="active"?"\u2605 ":"")+esc(p.title)+"</span>";
   var send=(i.list==="project"||i.list==="inbox")?
     '<button class="btn sm pri" data-act="clarify" data-id="'+esc(i.id)+'\"'+
     (ctx.inProject?' data-from="'+esc(i.projectId||"")+'"':"")+' style="align-self:center;flex:none">Smista</button>':"";
@@ -1726,6 +1727,8 @@ function vLists(){
     return h;
   }
 
+  if(state.listTab==="reference") return h+refView();
+
   var l=itemsIn(state.listTab);
   if(state.listTab==="done") l.sort(function(a,b){return (b.doneAt||0)-(a.doneAt||0);});
   // In attesa: per data di controllo (le scadute finiscono in cima), quelle senza data in fondo
@@ -1736,6 +1739,31 @@ function vLists(){
   h+=l.length?l.map(function(i){return itemRow(i);}).join(""):(arch?"":'<div class="empty">Lista vuota.</div>');
   h+=arch;
   if(state.listTab==="trash"&&l.length) h+='<button class="btn danger full" data-act="emptytrash" style="margin-top:8px">Svuota il cestino</button>';
+  return h;
+}
+
+/* Riferimenti in ordine alfabetico, come un archivio A-Z: prima i generali, poi un gruppo
+   per progetto aperto, in fondo i progetti chiusi, compressi (si aprono con un tocco). */
+function refView(){
+  var all=itemsIn("reference"); if(!all.length) return '<div class="empty">Lista vuota.</div>';
+  var az=function(a,b){ return str(a.title).localeCompare(str(b.title),"it",{sensitivity:"base",numeric:true}); };
+  var row=function(i){ return itemRow(i,{bare:true}); };
+  var gen=[], byP={};
+  all.forEach(function(i){ var p=i.projectId?prj(i.projectId):null;
+    if(!p) gen.push(i); else (byP[p.id]=byP[p.id]||[]).push(i); });
+  var ps=Object.keys(byP).map(prj).sort(az);
+  var live=ps.filter(function(p){return p.status!=="done";}), closed=ps.filter(function(p){return p.status==="done";});
+  var grp=function(p){ var l=byP[p.id].sort(az);
+    return '<div class="eyebrow">'+esc(p.title)+(p.status==="someday"?" \u00b7 in incubazione":"")+" ("+l.length+")</div>"+l.map(row).join(""); };
+  var h="";
+  if(gen.length) h+=(ps.length?'<div class="eyebrow">Generali ('+gen.length+")</div>":"")+gen.sort(az).map(row).join("");
+  h+=live.map(grp).join("");
+  if(closed.length){
+    var n=closed.reduce(function(t,p){return t+byP[p.id].length;},0), open=!!state.refClosedOpen;
+    h+='<button class="rowlink" data-act="refclosed" aria-expanded="'+open+'" style="margin-top:14px"><div class="rt"><div class="rn">Progetti chiusi</div>'+
+       '<div class="rs">'+plural(n,"materiale","materiali")+" in "+plural(closed.length,"progetto","progetti")+'</div></div><span style="color:var(--faint)">'+(open?"\u25be":ICO.chev)+"</span></button>";
+    if(open) h+=closed.map(grp).join("");
+  }
   return h;
 }
 
@@ -2683,6 +2711,7 @@ document.addEventListener("click",function(ev){
   if(a==="ftoggle"){state.fOpen=!state.fOpen;render();return;}
   if(a==="freset"){state.f={ctx:"all",time:"all",energy:"all",prj:"all",area:"all"};saveFilters();render();return;}
   if(a==="listtab"){state.listTab=v;render();return;}
+  if(a==="refclosed"){state.refClosedOpen=!state.refClosedOpen;render();return;}
   if(a==="archmonth"){state.archOpen=state.archOpen===v?null:v;render();return;}
   if(a==="mindsweep"){open({t:"mind"});return;}
   if(a==="settings"){open({t:"settings"});return;}
