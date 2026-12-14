@@ -979,7 +979,7 @@ function renderSync(){
 }
 
 /* ============ diagnostica ============ */
-var BUILD="53 — 14 dic 2026";
+var BUILD="54 — 14 dic 2026";
 var LOG=[];
 function showFatal(msg){
   LOG.push(msg);
@@ -1692,14 +1692,15 @@ function datedItems(){
     .sort(byWhen);
 }
 function vLists(){
-  var tabs=[["calendar","Date"],["waiting","In attesa"],["project","Da smistare"],["someday","Un giorno"],["reference","Riferimenti"],["done","Fatte"],["trash","Cestino"]];
+  // "Da smistare" non c'e': le azioni buttate giu' nei progetti si vedono gia' in In arrivo
+  var tabs=[["calendar","Date"],["waiting","In attesa"],["someday","Un giorno"],["reference","Riferimenti"],["done","Fatte"],["trash","Cestino"]];
+  if(!tabs.some(function(t){return t[0]===state.listTab;})) state.listTab="calendar";
   var h='<div class="title">Liste</div><p class="lede tip">Ogni cosa nel posto giusto, così puoi smettere di ricordartela.</p>';
   h+='<div class="chips">'+tabs.map(function(t){
     var n=t[0]==="calendar"?datedItems().length:itemsIn(t[0]).length;
     return '<button class="chip '+(state.listTab===t[0]?"on":"")+'" data-act="listtab" data-v="'+t[0]+'">'+t[1]+(n?" "+n:"")+"</button>";}).join("")+"</div>";
   var d={calendar:"Tutto ciò che ha una data, diviso per significato: cosa <b>deve</b> accadere quel giorno, cosa va fatto <b>entro</b> quel giorno, cosa va <b>controllato</b>, cosa va <b>riconsiderato</b>.",
-   waiting:"Ciò che aspetti dall\u2019esterno: una risposta, una consegna, un rimborso. La data serve a ricordarti quando sollecitare.",
-   project:"Azioni buttate giù dentro i progetti e non ancora smistate. Non sono impegni: sono materiale di pianificazione. Aprile e decidi dove vanno.",
+   waiting:"Ciò che aspetti dall\u2019esterno: una risposta, una consegna, un rimborso. La data serve a ricordarti quando sollecitare: in cima ci sono quelle da controllare prima.",
    someday:"Niente impegni, solo possibilità. La rileggi in revisione per decidere se attivarla.",
    reference:"Materiale che non richiede azione ma che vuoi ritrovare.",
    done:"Archivio di ciò che hai chiuso.",trash:"Eliminato. Puoi ancora recuperarlo."}[state.listTab];
@@ -1727,9 +1728,12 @@ function vLists(){
 
   var l=itemsIn(state.listTab);
   if(state.listTab==="done") l.sort(function(a,b){return (b.doneAt||0)-(a.doneAt||0);});
-  var lctx=state.listTab==="project"?{sort:true}:null;
+  // In attesa: per data di controllo (le scadute finiscono in cima), quelle senza data in fondo
+  if(state.listTab==="waiting") l.sort(function(a,b){
+    if(!a.date!==!b.date) return a.date?-1:1;
+    return byWhen(a,b)||(a.createdAt||0)-(b.createdAt||0); });
   var arch=state.listTab==="done"?archiveView():"";
-  h+=l.length?l.map(function(i){return itemRow(i,lctx);}).join(""):(arch?"":'<div class="empty">Lista vuota.</div>');
+  h+=l.length?l.map(function(i){return itemRow(i);}).join(""):(arch?"":'<div class="empty">Lista vuota.</div>');
   h+=arch;
   if(state.listTab==="trash"&&l.length) h+='<button class="btn danger full" data-act="emptytrash" style="margin-top:8px">Svuota il cestino</button>';
   return h;
