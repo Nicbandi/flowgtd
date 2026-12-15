@@ -159,6 +159,7 @@ nav{flex:none;background:var(--sheet);border-top:1px solid var(--line)}
 .tag.plan{background:var(--line2);color:var(--muted);border:1px dashed var(--line)}
 .star{flex:none;align-self:center;width:34px;height:34px;border-radius:10px;font-size:19px;line-height:1;color:var(--faint)}
 .star.on{color:var(--amber)}
+.star.viaprj{color:var(--violet)}
 .grip{flex:none;align-self:center;width:30px;height:34px;color:var(--faint);font-size:15px;line-height:1;
   display:grid;place-items:center;cursor:grab;touch-action:none}
 .grip:active{cursor:grabbing;color:var(--accent)}
@@ -268,7 +269,7 @@ input.t:focus,textarea.t:focus,select.t:focus{border-color:var(--accent);box-sha
 .toast.err{background:var(--danger);color:#fff}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(74px + env(safe-area-inset-bottom,0px));
   background:var(--ink);color:var(--paper);padding:10px 16px;border-radius:99px;font-size:13px;font-weight:500;
-  z-index:80;max-width:90%;text-align:center;box-shadow:0 6px 20px rgba(0,0,0,.2)}
+  z-index:80;width:max-content;max-width:90%;text-align:center;box-shadow:0 6px 20px rgba(0,0,0,.2)}
 .mindgrid{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
 .ctxdel{flex:none;width:24px;height:24px;border-radius:8px;color:var(--faint);font-size:16px;line-height:1;display:grid;place-items:center}
 .ctxdel:active{background:var(--danger-soft);color:var(--danger)}
@@ -291,7 +292,7 @@ a{color:var(--accent)}
 .dots i{font-style:normal;color:var(--line)}
 /* toast con Annulla */
 .toast{display:flex;align-items:center;gap:14px}
-.tbtn{font-weight:700;font-size:13px;color:var(--accent-soft);padding:2px 2px;text-decoration:underline;text-underline-offset:3px}
+.tbtn{flex:none;font-weight:700;font-size:13px;color:var(--accent-soft);padding:2px 2px;text-decoration:underline;text-underline-offset:3px}
 /* filtri di Agire: una riga, il pannello si apre al tocco */
 .fbar{display:flex;align-items:center;gap:8px;margin:2px 0 10px}
 .fsum{flex:1;min-width:0;display:flex;align-items:center;gap:8px;text-align:left;background:var(--sheet);
@@ -979,7 +980,7 @@ function renderSync(){
 }
 
 /* ============ diagnostica ============ */
-var BUILD="55 — 14 dic 2026";
+var BUILD="56 — 15 dic 2026";
 var LOG=[];
 function showFatal(msg){
   LOG.push(msg);
@@ -1100,14 +1101,15 @@ function prj(id){return state.projects.find(function(p){return p.id===id;});}
 function itemsIn(list){return state.items.filter(function(i){return i.list===list;});}
 function activeOf(pid){return state.items.filter(function(i){return i.projectId===pid&&(i.list==="next"||i.list==="waiting"||i.list==="calendar");});}
 var toastErrUntil=0;
-function toast(msg,kind,undoFn){
+/* undoFn: azione del pulsante nel messaggio; label: il suo testo, se non e' "Annulla" */
+function toast(msg,kind,undoFn,label){
   var err=kind==="err";
   if(!err&&UNDO_CAP){ UNDO_CAP.msg=msg; return; }      // dentro un'azione annullabile: lo mostra withUndo
   if(!err&&!undoFn&&Date.now()<toastErrUntil) return;  // un avviso d'errore non viene coperto
   var c=document.getElementById("toasts");
   state.undo=undoFn||null;
   c.innerHTML='<div class="toast'+(err?" err":"")+'"><span>'+esc(msg)+"</span>"+
-    (undoFn?'<button class="tbtn" data-act="undo">Annulla</button>':"")+"</div>";
+    (undoFn?'<button class="tbtn" data-act="undo">'+esc(label||"Annulla")+'</button>':"")+"</div>";
   var ms=err?5000:(undoFn?6000:2400); if(err) toastErrUntil=Date.now()+ms;
   clearTimeout(state.toastT); state.toastT=setTimeout(function(){c.innerHTML=""; state.undo=null;},ms);
 }
@@ -1261,6 +1263,7 @@ function moveNext(id,where){
 /* ---- primo piano (priorita' relativa, quarto criterio di Allen) ----
    Un'azione e' in primo piano se ha la stella, o se ce l'ha il suo progetto attivo. */
 var FOCUS_SOFT=7;
+function focusPrj(i){ var p=i.projectId?prj(i.projectId):null; return !i.focus&&p&&p.focus&&p.status==="active"?p:null; }  // in primo piano solo grazie al progetto
 function inFocus(i){ var p=i.projectId?prj(i.projectId):null; return !!i.focus||!!(p&&p.focus&&p.status==="active"); }
 function focusCount(){
   return state.items.filter(function(i){return i.focus&&i.list!=="done"&&i.list!=="trash";}).length+
@@ -1596,7 +1599,9 @@ function itemRow(i,ctx){
     (i.note?'<div class="note">'+esc(i.note)+"</div>":"")+
     (tags?'<div class="meta">'+tags+"</div>":"")+"</button>"+send+
     (ctx.grip?'<button class="grip" data-grip="'+esc(i.id)+'" aria-label="Trascina per riordinare">\u283f</button>':"")+
-    (ctx.star&&i.list!=="done"?'<button class="star'+(i.focus?" on":"")+'" data-act="focus" data-id="'+esc(i.id)+'" aria-pressed="'+(!!i.focus)+
+    (ctx.star&&i.list!=="done"&&focusPrj(i)?'<button class="star viaprj" data-act="focusprj" data-id="'+esc(i.id)+
+      '" aria-label="In primo piano grazie al progetto '+esc(p.title)+'">\u2605</button>':
+     ctx.star&&i.list!=="done"?'<button class="star'+(i.focus?" on":"")+'" data-act="focus" data-id="'+esc(i.id)+'" aria-pressed="'+(!!i.focus)+
       '" aria-label="'+(i.focus?"Togli dal primo piano":"Metti in primo piano")+'">'+(i.focus?"\u2605":"\u2606")+"</button>":"")+"</div>";
 }
 
@@ -2222,6 +2227,7 @@ function mView(){
   if(i.time) row("Tempo",esc(timeLabel(i.time)));
   if(i.energy) row("Energia",esc((ENERGY[i.energy-1]||{}).l||""));
   if(i.focus) row("Priorit\u00e0",'<span style="color:var(--amber)">\u2605 In primo piano</span>');
+  else if(i.list==="next"&&focusPrj(i)) row("Priorit\u00e0",'<span style="color:var(--violet)">\u2605 In primo piano grazie al progetto</span>');
   if(i.list==="next"&&itemsIn("next").filter(function(x){return inFocus(x)===inFocus(i);}).length>1)
     row("Ordine in Prossime azioni",
       '<div class="btnrow">'+[["top","\u21c8 In cima"],["up","\u2191 Su"],["down","\u2193 Gi\u00f9"],["bottom","\u21ca In fondo"]]
@@ -2776,6 +2782,9 @@ document.addEventListener("click",function(ev){
   if(a==="restore"){ withUndo(function(){ restoreItem(id); }); return; }
   if(a==="focus"){ var fi=state.items.find(function(x){return x.id===id;}); if(!fi)return;
     var fc=clone(fi); fc.focus=!fc.focus; if(!fc.focus) delete fc.focus; putDoc("items",fc); focusWarn(!!fc.focus); return; }
+  if(a==="focusprj"){                                       // stella viola: si spegne dal progetto, non da qui
+    var fv=state.items.find(function(x){return x.id===id;}), fp=fv&&focusPrj(fv); if(!fp)return;
+    toast("In primo piano grazie al progetto","",function(){ open({t:"prj",id:fp.id}); },"Apri progetto"); return; }
   if(a==="clearfocus"){
     ask("Togliere dal primo piano "+plural(focusCount(),"elemento","elementi")+"?",function(){ inBatch(function(){
       state.items.filter(function(i){return i.focus;}).forEach(function(i){ var c=clone(i); delete c.focus; putDoc("items",c); });
