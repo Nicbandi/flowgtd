@@ -126,8 +126,8 @@ nav{flex:none;background:var(--sheet);border-top:1px solid var(--line)}
 :root[data-theme="dark"] .badge{color:#1b1409}
 
 /* ---------- blocchi ---------- */
-.foldhead{display:flex;width:100%;justify-content:space-between;align-items:center;padding:6px 0;text-align:left}
-.foldhead span:last-child{font-size:16px;letter-spacing:0;line-height:1;padding:0 4px}
+.foldhead{display:flex;width:100%;justify-content:flex-start;gap:6px;align-items:center;padding:6px 0;text-align:left}
+.foldhead span:last-child{font-size:16px;letter-spacing:0;line-height:1;padding:0 2px}
 .eyebrow{font-size:10.5px;letter-spacing:.13em;text-transform:uppercase;color:var(--faint);font-weight:700;margin:20px 0 8px}
 .eyebrow:first-child{margin-top:4px}
 .title{font-family:var(--serif);font-size:24px;letter-spacing:-.015em;margin-bottom:3px}
@@ -985,7 +985,7 @@ function renderSync(){
 }
 
 /* ============ diagnostica ============ */
-var BUILD="57 — 17 dic 2026";
+var BUILD="58 — 17 dic 2026";
 var LOG=[];
 function showFatal(msg){
   LOG.push(msg);
