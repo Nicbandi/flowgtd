@@ -126,6 +126,8 @@ nav{flex:none;background:var(--sheet);border-top:1px solid var(--line)}
 :root[data-theme="dark"] .badge{color:#1b1409}
 
 /* ---------- blocchi ---------- */
+.foldhead{display:flex;width:100%;justify-content:space-between;align-items:center;padding:6px 0;text-align:left}
+.foldhead span:last-child{font-size:16px;letter-spacing:0;line-height:1;padding:0 4px}
 .eyebrow{font-size:10.5px;letter-spacing:.13em;text-transform:uppercase;color:var(--faint);font-weight:700;margin:20px 0 8px}
 .eyebrow:first-child{margin-top:4px}
 .title{font-family:var(--serif);font-size:24px;letter-spacing:-.015em;margin-bottom:3px}
@@ -413,6 +415,9 @@ var state = {
 /* I filtri di Agire si ricordano su questo dispositivo (non si sincronizzano:
    al telefono e al PC servono spesso filtri diversi). */
 var FKEY="flowgtd_filters";
+/* "Fatte oggi" chiusa o aperta: anche questa scelta resta su questo dispositivo */
+var DKEY="flowgtd_doneToday";
+state.doneHidden=(function(){ try{ return localStorage.getItem(DKEY)==="hidden"; }catch(e){ return false; } })();
 (function(){ try{ var f=JSON.parse(localStorage.getItem(FKEY)||"null");
   if(f&&typeof f==="object") ["ctx","time","energy","prj","area"].forEach(function(k){ if(typeof f[k]==="string") state.f[k]=f[k]; });
 }catch(e){} })();
@@ -980,7 +985,7 @@ function renderSync(){
 }
 
 /* ============ diagnostica ============ */
-var BUILD="56 — 15 dic 2026";
+var BUILD="57 — 17 dic 2026";
 var LOG=[];
 function showFatal(msg){
   LOG.push(msg);
@@ -1539,7 +1544,9 @@ function vEngage(){
   h+=rest.length?nextZone(rest):(fo.length?"":
     '<div class="empty"><div class="big">Nessuna azione qui</div>Con questi filtri non c\'è niente da fare: allarga il contesto o rivedi i progetti.</div>');
   var dn=state.items.filter(function(i){return i.list==="done"&&i.doneAt&&i.doneAt>today().getTime();});
-  if(dn.length){ h+='<div class="eyebrow">Fatte oggi ('+dn.length+")</div>"+dn.map(itemRow).join(""); }
+  if(dn.length){ var dOpen=!state.doneHidden;          // si chiude e si riapre con un tocco sul titolo
+    h+='<button class="eyebrow foldhead" data-act="donefold" aria-expanded="'+dOpen+'"><span>Fatte oggi ('+dn.length+')</span>'+
+       '<span aria-hidden="true">'+(dOpen?"\u25be":"\u25b8")+"</span></button>"+(dOpen?dn.map(function(i){return itemRow(i);}).join(""):""); }
   return h;
 }
 /* un filtro che punta a qualcosa che non esiste piu' (contesto rinominato, area chiusa altrove...) torna "tutti" */
@@ -2698,7 +2705,8 @@ document.addEventListener("keydown",function(e){
   if(state.modal){ if(state.modal.t==="edit"&&state.modal.fromView) open({t:"view",id:state.modal.id});
     else if(state.modal.fromSearch) open({t:"search"}); else close(); e.preventDefault(); }
 });
-function refocus(id){setTimeout(function(){var e=document.getElementById(id);if(e){e.value="";e.focus();}},0);}
+/* la casella e' gia' stata svuotata da chi chiama: qui solo il cursore, cosi' chi riprende subito a scrivere non perde lettere */
+function refocus(id){setTimeout(function(){var e=document.getElementById(id);if(e)e.focus();},0);}
 
 document.addEventListener("click",function(ev){
   var t=ev.target.closest("[data-act]"); 
@@ -2714,6 +2722,9 @@ document.addEventListener("click",function(ev){
     close(); return; }
   if(a==="tab"){state.tab=v;render();document.querySelector("main").scrollTop=0;return;}
   if(a==="filter"){state.f[t.getAttribute("data-k")]=v;saveFilters();render();return;}
+  if(a==="donefold"){ state.doneHidden=!state.doneHidden;
+    try{ if(state.doneHidden) localStorage.setItem(DKEY,"hidden"); else localStorage.removeItem(DKEY); }catch(e){}
+    render(); return; }
   if(a==="ftoggle"){state.fOpen=!state.fOpen;render();return;}
   if(a==="freset"){state.f={ctx:"all",time:"all",energy:"all",prj:"all",area:"all"};saveFilters();render();return;}
   if(a==="listtab"){state.listTab=v;render();return;}
