@@ -124,6 +124,8 @@ nav{flex:none;background:var(--sheet);border-top:1px solid var(--line)}
 .badge{position:absolute;top:2px;right:50%;transform:translateX(18px);background:var(--amber);color:#fff;
   font-size:9.5px;font-weight:700;min-width:16px;height:16px;border-radius:9px;display:grid;place-items:center;padding:0 4px}
 :root[data-theme="dark"] .badge{color:#1b1409}
+/* revisione in ritardo: solo un puntino, il numero di giorni e' dentro */
+.ndot{position:absolute;top:6px;right:50%;transform:translateX(16px);width:8px;height:8px;border-radius:50%;background:var(--amber)}
 
 /* ---------- blocchi ---------- */
 .foldhead{display:flex;width:100%;justify-content:flex-start;gap:6px;align-items:center;padding:6px 0;text-align:left}
@@ -263,8 +265,8 @@ input.t:focus,textarea.t:focus,select.t:focus{border-color:var(--accent);box-sha
 .box{flex:none;width:20px;height:20px;border-radius:6px;border:1.8px solid var(--line);display:grid;place-items:center;color:transparent;margin-top:1px}
 .chk.on .box{background:var(--accent);border-color:var(--accent);color:#fff}
 .chk.on .ct{color:var(--faint)}
-.ct{font-size:14px;line-height:1.35}
-.cd{font-size:12px;color:var(--muted);margin-top:2px}
+.ct{display:block;font-size:14px;line-height:1.35}
+.cd{display:block;font-size:12px;color:var(--muted);margin-top:2px}
 .bar{height:6px;border-radius:3px;background:var(--line);overflow:hidden;margin:6px 0 16px}
 .bar i{display:block;height:100%;background:var(--accent);border-radius:3px;transition:width .25s}
 .stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:16px}
@@ -325,6 +327,7 @@ a{color:var(--accent)}
   .nitem svg{order:1;flex:none}
   .nitem span{order:2;font-size:14px;font-weight:600}
   .nitem .badge{order:3;position:static;transform:none;margin-left:auto}
+  .nitem .ndot{order:3;position:static;transform:none;margin-left:auto;margin-right:4px}
   .nitem.on{background:var(--accent-soft);color:var(--accent-ink)}
   .nitem:hover:not(.on){background:var(--line2)}
   .wrap,.hbar,.capture{max-width:880px}
@@ -407,6 +410,8 @@ var REVIEW = [
  {g:"Aggiornare",id:"r9",go:"areas",t:"Rivedi aree di responsabilità",d:"Qualche area è scoperta e chiede un progetto?"},
  {g:"Aggiornare",id:"r12",go:"engage",t:"Rivedi il primo piano",d:"Togli la \u2605 da ci\u00f2 che non \u00e8 pi\u00f9 prioritario; mettila sulle poche cose che contano questa settimana."},
  {g:"Creare",id:"r10",go:"lists:someday",t:"Rivedi Un giorno / Forse",d:"Qualcosa è maturo per diventare progetto attivo?"},
+ {g:"Creare",id:"r13",go:"projects:incub",t:"Rivedi i progetti in incubazione",d:"Qualcuno è pronto a ripartire? Riportalo su Attivo; se non ti interessa più, eliminalo.",
+  when:function(){ return state.projects.some(function(p){return p.status==="someday";}); }},
  {g:"Creare",id:"r11",t:"Sii creativo e coraggioso",d:"Idee nuove, iniziative, rischi che vale la pena correre."}
 ];
 var MIND = ["Progetti avviati","Progetti da avviare","Impegni presi","Telefonate da fare","Email da scrivere",
@@ -1012,7 +1017,7 @@ function renderSync(){
 }
 
 /* ============ diagnostica ============ */
-var BUILD="59 — 21 dic 2026";
+var BUILD="60 — 21 dic 2026";
 var LOG=[];
 function showFatal(msg){
   LOG.push(msg);
@@ -1441,6 +1446,7 @@ function render(){ try{ render_(); renderSync(); }catch(e){ showFatal("disegno s
 function render_(){
   document.getElementById("nav").innerHTML=NAV.map(function(n){
     var nIn=n.k==="inbox"?inboxItems().length:0, b=nIn?'<i class="badge">'+nIn+"</i>":"";
+    if(n.k==="review"&&reviewLate()) b='<i class="ndot" role="img" aria-label="Revisione in ritardo"></i>';
     return '<button class="nitem '+(state.tab===n.k?"on":"")+'"'+(state.tab===n.k?' aria-current="page"':"")+' data-act="tab" data-v="'+n.k+'">'+b+n.i+"<span>"+n.l+"</span></button>";
   }).join("");
   var v=document.getElementById("view");
@@ -1516,6 +1522,12 @@ function vEngage(){
   if(calPast.length) h+='<div class="eyebrow" style="color:var(--danger)">Terreno rigido — da chiudere ('+calPast.length+')</div>'+
     '<p class="hint tip">Giorni passati: se \u00e8 fatto spuntalo, se \u00e8 da rifare cambia la data.</p>'+calPast.map(function(i){return itemRow(i);}).join("");
   if(calToday.length) h+='<div class="eyebrow">Terreno rigido — oggi ('+calToday.length+")</div>"+calToday.map(function(i){return itemRow(i);}).join("");
+  // attese da verificare e idee da riconsiderare: il giorno scelto (o passato) si fanno vive da sole.
+  // Come il terreno rigido, non passano dai filtri: la data vale ovunque tu sia
+  var chkNow=state.items.filter(function(i){return (i.list==="waiting"||i.list==="someday")&&i.date&&i.date<=todayS;}).sort(byWhen);
+  if(chkNow.length) h+='<div class="eyebrow">Da controllare oggi ('+chkNow.length+')</div>'+
+    '<p class="hint tip">\u00c8 arrivata? Spuntala. Non ancora? Sollecita e sposta la data con la matita. Le idee: attivale o rimandale.</p>'+
+    chkNow.map(function(i){return itemRow(i);}).join("");
   h+=addBtn("next");
   var fsum=filterSummary();
   h+='<div class="fbar"><button class="fsum'+(fsum.length?" on":"")+'" data-act="ftoggle" aria-expanded="'+(!!state.fOpen)+'">'+
@@ -1671,7 +1683,7 @@ function vProjects(){
   }
   if(!act.length) h+='<div class="empty"><div class="big">Nessun progetto attivo</div>Tutto ciò che richiede più di un passo merita di stare qui.</div>';
   var sd=state.projects.filter(function(p){return p.status==="someday";});
-  if(sd.length) h+='<div class="eyebrow">In incubazione ('+sd.length+")</div>"+sd.map(prjRow).join("");
+  if(sd.length) h+='<div class="eyebrow" id="sec_incub">In incubazione ('+sd.length+")</div>"+sd.map(prjRow).join("");
   var dn=state.projects.filter(function(p){return p.status==="done";});
   if(dn.length) h+='<div class="eyebrow">Completati ('+dn.length+")</div>"+dn.map(prjRow).join("");
   // il controllo che Allen chiede in revisione: aree senza nulla in movimento
@@ -1815,21 +1827,24 @@ function refView(){
 }
 
 /* --- REVISIONE --- */
+/* i passaggi che servono davvero: quello sui progetti in incubazione c'e' solo se ce ne sono */
+function reviewSteps(){ return REVIEW.filter(function(c){return !c.when||c.when();}); }
+function reviewDone(l){ var d=(state.config.review||{}).done||{}; return l.filter(function(c){return d[c.id];}).length; }
+function reviewDays(){ var l=(state.config.review||{}).last; return l?Math.floor((Date.now()-l)/86400000):null; }
+function reviewLate(){ return reviewDays()>7; }       // mai fatta (null): nessun richiamo
 function vReview(){
   var r=state.config.review||{done:{},last:null,history:[]};
-  var done=Object.keys(r.done||{}).filter(function(k){return r.done[k];}).length;
-  var pct=Math.round(done/REVIEW.length*100);
-  var days=r.last?Math.floor((Date.now()-r.last)/86400000):null;
+  var steps=reviewSteps(), done=reviewDone(steps), pct=Math.round(done/steps.length*100), days=reviewDays();
   var stalled=state.projects.filter(function(p){return p.status==="active"&&activeOf(p.id).length===0;}).length;
   var h='<div class="title">Revisione settimanale</div><p class="lede tip">Il fattore critico di successo. Senza revisione, il sistema smette di essere affidabile.</p>';
   h+='<div class="stats">'+
    stat(inboxItems().length,"in arrivo",inboxItems().length>5)+
    stat(itemsIn("next").length,"prossime azioni",false)+
    stat(stalled,"progetti fermi",stalled>0)+
-   stat(days===null?"—":days,"giorni dall'ultima",days!==null&&days>7)+"</div>";
+   stat(days===null?"—":days,"giorni dall'ultima",reviewLate())+"</div>";
   h+='<div class="bar"><i style="width:'+pct+'%"></i></div>';
   var g="";
-  REVIEW.forEach(function(c){
+  steps.forEach(function(c){
     if(c.g!==g){g=c.g;h+='<div class="eyebrow">'+g+"</div>";}
     var on=r.done&&r.done[c.id];
     h+='<div style="display:flex;gap:6px;align-items:stretch;margin-bottom:7px">'+
@@ -1838,7 +1853,7 @@ function vReview(){
        (c.go?'<button class="btn sm" data-act="r_go" data-v="'+esc(c.go)+'" aria-label="Apri la vista collegata">Apri</button>':"")+"</div>";
   });
   h+='<div class="btnrow" style="margin-top:14px">';
-  h+='<button class="btn pri full" data-act="finishreview">Chiudi la revisione ('+done+"/"+REVIEW.length+")</button></div>";
+  h+='<button class="btn pri full" data-act="finishreview">Chiudi la revisione ('+done+"/"+steps.length+")</button></div>";
   if(r.history&&r.history.length) h+='<p class="hint" style="margin-top:10px">Ultime revisioni: '+
     r.history.slice(-5).reverse().map(function(t){return new Date(t).toLocaleDateString("it-IT",{day:"numeric",month:"short"});}).join(" · ")+"</p>";
 
@@ -3091,6 +3106,7 @@ document.addEventListener("click",function(ev){
     if(parts[0]==="areas"){ open({t:"areas"}); return; }
     state.tab=parts[0]; if(parts[0]==="lists") state.listTab=parts[1];
     render(); var mn=document.querySelector("main"); if(mn) mn.scrollTop=0;
+    var sec=parts[0]==="projects"&&parts[1]&&document.getElementById("sec_"+parts[1]); if(sec) sec.scrollIntoView();
     toast("Torna in Revisione quando hai finito"); return;
   }
   if(a==="rchk"){
@@ -3099,7 +3115,7 @@ document.addEventListener("click",function(ev){
   }
   if(a==="finishreview"){
     var r2=state.config.review=state.config.review||{done:{},last:null,history:[]};
-    var nd=Object.keys(r2.done||{}).filter(function(k){return r2.done[k];}).length, tot=REVIEW.length;
+    var rs=reviewSteps(), nd=reviewDone(rs), tot=rs.length;
     var register=function(){
       r2.last=Date.now(); r2.history=(r2.history||[]).concat([Date.now()]).slice(-20); r2.done={};
       putConfig(); toast(nd===tot?"Revisione completa: "+tot+" passaggi su "+tot+".":"Revisione registrata con "+nd+" passaggi su "+tot+".");
