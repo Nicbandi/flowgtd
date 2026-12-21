@@ -210,6 +210,18 @@ textarea.t{min-height:72px;resize:vertical;font-size:15px}
 .arow:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
 .arow .dot{flex:none;width:17px;height:17px;border-radius:50%;border:1.8px solid var(--line)}
 .arow.new .dot{border-style:dashed}
+.arow .dot.sq{border-radius:5px;display:grid;place-items:center;color:var(--paper)}
+.arow .dot.on{background:var(--accent);border-color:var(--accent)}
+/* checklist nella scheda dell'azione */
+.ckl{margin-bottom:8px}
+.cktop{margin-bottom:18px}
+.cktop .eyebrow{margin-top:4px}
+.ck{display:flex;align-items:center;border-bottom:1px solid var(--line2)}
+.ckmain{flex:1;min-width:0;display:flex;align-items:flex-start;gap:10px;text-align:left;padding:10px 0 10px 12px;font-size:15px;line-height:1.4}
+.ckb{flex:none;width:19px;height:19px;border-radius:5px;border:1.8px solid var(--faint);display:grid;place-items:center;color:transparent;margin-top:1px}
+.ckt{min-width:0;word-break:break-word}
+.ck.on .ckb{background:var(--accent);border-color:var(--accent);color:var(--paper)}
+.ck.on .ckt{text-decoration:line-through;color:var(--faint)}
 .arow input{flex:1;min-width:0;border:0;background:transparent;color:inherit;padding:10px 0;font-size:16px;outline:none}
 .arow .icon-btn{flex:none;width:32px;height:32px}
 .arow.new .icon-btn{visibility:hidden}
@@ -495,6 +507,20 @@ function cleanRec(r){
   if(isNum(r.anchor)&&r.anchor>=1&&r.anchor<=31) o.anchor=Math.floor(r.anchor);
   return o;
 }
+/* checklist di un'azione: [{k:id, t:testo, d:spuntata}]. Solo testo e spunta: niente date,
+   contesti o stelle. Quello che va fatto altrove o in un altro momento e' un'azione di progetto. */
+function cleanChecks(a){
+  var seen={}, out=[];
+  (Array.isArray(a)?a:[]).forEach(function(c,i){
+    if(!c||typeof c!=="object") return;
+    var t=str(c.t).replace(/\s*\n\s*/g," ").trim(); if(!t) return;
+    var k=typeof c.k==="string"&&/^[\w-]{1,40}$/.test(c.k)?c.k:"c"+i; while(seen[k]) k+="x"; seen[k]=1;
+    out.push({k:k,t:t,d:c.d===true});
+  });
+  return out.length?out:null;
+}
+function setChecks(o,a){ var c=cleanChecks(a); if(c) o.checks=c; else delete o.checks; }
+function checksText(i){ return (i.checks||[]).map(function(c){ return (c.d?"\u2611 ":"\u2610 ")+c.t; }).join("\n"); }
 function sanitize(coll,o){
   if(!o||typeof o!=="object") return o;
   ["createdAt","updatedAt","doneAt"].forEach(function(k){ if(o[k]!=null&&!isNum(o[k])) delete o[k]; });
@@ -508,7 +534,7 @@ function sanitize(coll,o){
     o.start=o.date&&typeof o.start==="string"&&HHMM_RE.test(o.start)?o.start:"";
     o.time=isNum(o.time)&&o.time>0&&o.time<=600?o.time:null;
     o.energy=[1,2,3].indexOf(o.energy)>=0?o.energy:null;
-    o.rec=cleanRec(o.rec);
+    o.rec=cleanRec(o.rec); setChecks(o,o.checks);
     if(o.recNext!=null&&typeof o.recNext!=="string") delete o.recNext;
   } else if(coll==="projects"){
     o.title=str(o.title); o.outcome=str(o.outcome); o.areaId=str(o.areaId);
@@ -655,7 +681,8 @@ function maybeArchive(force){
   var byMonth={}, tooBig=[];
   fresh.forEach(function(i){
     var e={id:i.id,t:i.title,d:i.doneAt}, pr=i.projectId?prj(i.projectId):null;
-    if(pr) e.p=pr.title; if(i.context) e.c=i.context; if(i.note) e.n=str(i.note);
+    if(pr) e.p=pr.title; if(i.context) e.c=i.context; 
+    var en=[str(i.note),checksText(i)].filter(Boolean).join("\n\n"); if(en) e.n=en;
     (byMonth[monthOf(i.doneAt)]=byMonth[monthOf(i.doneAt)]||[]).push(e);
   });
   inBatch(function(){
@@ -985,7 +1012,7 @@ function renderSync(){
 }
 
 /* ============ diagnostica ============ */
-var BUILD="58 — 17 dic 2026";
+var BUILD="59 — 21 dic 2026";
 var LOG=[];
 function showFatal(msg){
   LOG.push(msg);
@@ -1124,6 +1151,7 @@ var ICO={
   check:'<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>',
   back:'<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 18l-6-6 6-6"/></svg>',
   x:'<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>',
+  out:'<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M9 7h8v8"/></svg>',
   chev:'<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 18l6-6-6-6"/></svg>'
 };
 var NAV=[
@@ -1372,6 +1400,7 @@ function completeItem(it){
     o.prevList=o.list; o.list="done"; o.doneAt=Date.now();
     if(o.rec&&o.rec.unit){
       var cp=clone(it); cp.id=uid(); cp.date=nextDate(it); cp.createdAt=Date.now(); delete cp.focus;
+      if(cp.checks) cp.checks.forEach(function(c){ c.d=false; });      // la checklist riparte vuota
       delete cp.recNext; delete cp.doneAt; delete cp.prevList;
       o.recNext=cp.id;
       putDoc("items",cp);
@@ -1453,7 +1482,7 @@ function vInbox(){
     return '<div class="item"><button class="ibody" data-act="clarify" data-id="'+esc(i.id)+'">'+
       '<div class="ititle">'+esc(i.title)+"</div>"+(i.note?'<div class="note">'+esc(i.note)+"</div>":"")+
       '<div class="meta">'+(p?'<span class="tag prj">'+(p.focus&&p.status==="active"?"\u2605 ":"")+esc(p.title)+'</span><span class="tag plan">da smistare</span>'
-                           :'<span class="tag">da chiarire</span>')+"</div></button>"+
+                           :'<span class="tag">da chiarire</span>')+checkTag(i)+"</div></button>"+
       '<button class="icon-btn" data-act="edit" data-id="'+esc(i.id)+'" aria-label="Correggi senza chiarire" style="align-self:center">'+ICO.pen+"</button>"+
       '<span style="color:var(--faint);align-self:center" aria-hidden="true">'+ICO.chev+"</span></div>";
   };
@@ -1574,6 +1603,11 @@ function filterSummary(){
 function chip(k,v,l){return '<button class="chip '+(state.f[k]===v?"on":"")+'" data-act="filter" data-k="'+k+'" data-v="'+esc(v)+'">'+esc(l)+"</button>";}
 
 function listTag(l){var x=LTAG[l]||["sd",LISTS[l]||l];return '<span class="tag '+x[0]+'">'+esc(x[1])+"</span>";}
+function checkTag(i){
+  var l=i.checks||[]; if(!l.length) return "";
+  var n=l.filter(function(c){return c.d;}).length;
+  return '<span class="tag ghost cktag"><span class="sr">Checklist: '+n+" di "+l.length+'</span><span aria-hidden="true">\u2611 '+n+"/"+l.length+"</span></span>";
+}
 function itemRow(i,ctx){
   ctx=ctx||{};
   var p=i.projectId?prj(i.projectId):null;
@@ -1590,6 +1624,7 @@ function itemRow(i,ctx){
     var lab=(i.time?timeLabel(i.time):"")+(i.time&&en?", ":"")+(en?"energia "+en.l.toLowerCase():"");
     tags+='<span class="tag ghost" title="'+esc(lab)+'"><span class="sr">'+esc(lab)+"</span>"+'<span aria-hidden="true">'+q.join(" \u00b7 ")+"</span></span>";
   }
+  tags+=checkTag(i);
   if(i.date) tags+='<span class="tag '+(isLate(i.date)?"late":"due")+'">'+esc(fmtDate(i.date)+(i.start?" "+i.start:""))+"</span>";
   if(i.rec&&i.rec.unit&&i.list!=="done") tags+='<span class="tag">'+esc(recLabel(i.rec))+"</span>";
   if(!ctx.inProject&&!ctx.bare&&p) tags+='<span class="tag prj">'+(p.focus&&p.status==="active"?"\u2605 ":"")+esc(p.title)+"</span>";
@@ -1858,14 +1893,14 @@ function restoreOpener(){
   try{ var el=document.querySelector(sel); if(el) el.focus({preventScroll:true}); }catch(e){}
 }
 function open(m){
-  flushPrjDraft(); clearModalScroll(); if(!state.modal)rememberOpener();
+  flushChkDraft(); flushPrjDraft(); clearModalScroll(); if(!state.modal)rememberOpener();
   if(m&&m.t==="edit"){                       // bozza: nulla viene scritto finche' non premi Salva
     var ei=state.items.find(function(x){return x.id===m.id;})||{};
-    state.draft={time:ei.time||null,energy:ei.energy||null,focus:!!ei.focus};
+    state.draft=rowsFrom({time:ei.time||null,energy:ei.energy||null,focus:!!ei.focus},ei.checks);
   } else state.draft=null;
   state.modal=m; renderModal();
 }
-function close(){flushPrjDraft();clearModalScroll();state.modal=null;state.wiz=null;renderModal();restoreOpener();}
+function close(){flushChkDraft();flushPrjDraft();clearModalScroll();state.modal=null;state.wiz=null;renderModal();restoreOpener();}
 function renderModal(){
   var c=document.getElementById("modal");
   if(!state.modal){c.innerHTML="";lastModalKey=null;return;}
@@ -1906,6 +1941,7 @@ function renderModal(){
   [].forEach.call(c.querySelectorAll("select[data-tf]"),function(x){
     if(/_h$/.test(x.id)){ var m=document.getElementById(x.getAttribute("data-tf")+"_m"); if(m) m.disabled=!x.value; } });
   ["a","e","w"].forEach(function(pre){ if(document.getElementById(pre+"_thint")) timeHint(pre); });
+  if(document.getElementById("e_list")) relabelDates();       // i campi seguono la lista scelta, anche se non ancora salvata
   restoreScroll(c,key); lastModalKey=key;
 }
 function sheetHead(title,back){
@@ -1919,6 +1955,7 @@ function startWizard(id,backPrj,fromStep){
   state.wiz={id:id,step:"actionable",hist:[],path:[],back:backPrj?{t:"prj",id:backPrj}:null,d:{
     title:it.title,note:it.note||"",projectId:it.projectId||"",newPrj:"",outcome:"",
     context:defaultCtx(),time:15,energy:2,date:"",start:"",areaId:it.areaId||"",focus:!!it.focus}};
+  if(it.checks) rowsFrom(state.wiz.d,it.checks.filter(function(c){return !c.d;}));
   if(fromStep){ var pp=it.projectId?prj(it.projectId):null; state.wiz.step=fromStep; state.wiz.path=[pp?pp.title:"progetto","prossima azione"]; }
   open({t:"wizard"});
 }
@@ -2085,13 +2122,13 @@ function syncTime(id){
    Energia e primo piano servono a scegliere tra prossime azioni: un appuntamento
    non si sceglie, accade. */
 var FIELDS={
-  next:    ["ctx","prj","area","date","rec","dur","en","focus"],
-  calendar:["ctx","prj","area","date","rec","dur"],
-  waiting: ["prj","area","date"],
-  someday: ["prj","area","date"],
-  project: ["prj"],
-  inbox:[], trash:[],
-  done:    ["ctx","prj","area","date","rec","dur","en","focus"]
+  next:    ["chk","ctx","prj","area","date","rec","dur","en","focus"],
+  calendar:["chk","ctx","prj","area","date","rec","dur"],
+  waiting: ["chk","prj","area","date"],
+  someday: ["chk","prj","area","date"],
+  project: ["chk","prj"],
+  inbox:["chk"], trash:[],
+  done:    ["chk","ctx","prj","area","date","rec","dur","en","focus"]
 };
 function hasF(list,f){ return (FIELDS[list]||[]).indexOf(f)>=0; }
 function fg(list,f,html){ return '<div data-fg="'+f+'"'+(hasF(list,f)?"":' style="display:none"')+">"+html+"</div>"; }
@@ -2184,6 +2221,7 @@ function mAdd(){
   h+=lb(T[0],'<input class="t" id="a_title" placeholder="'+esc(T[1])+'">')+
      (L==="next"?'<p class="hint" style="margin-top:-8px">Scrivila come un\u2019azione concreta e visibile: \u00abChiamare la palestra\u00bb, non \u00abPalestra\u00bb.</p>':"")+
      lb("Note",'<textarea class="t" id="a_note"'+(L==="waiting"?' placeholder="Da chi, da quando, riferimenti"':"")+"></textarea>");
+  if(hasF(L,"chk")) h+=actRows("a");
   if(hasF(L,"date")){
     var dateReq=L==="calendar";
     h+='<div style="display:flex;gap:8px'+(L==="next"?";margin-top:4px":"")+'"><label class="f" style="flex:1.4"><div class="lb">'+w.d+(dateReq?"":" (facoltativo)")+"</div>"+
@@ -2210,7 +2248,41 @@ function mAdd(){
   return h+"</div>"+'<div class="sfoot"><button class="btn pri full" data-act="a_save">Aggiungi</button></div>';
 }
 
-/* --- consultazione elemento (sola lettura) --- */
+/* --- consultazione elemento: sola lettura, tranne la checklist che si spunta da qui --- */
+var CHK_LISTS=["inbox","project","next","waiting","calendar","someday"];
+function checkBox(i){
+  var l=i.checks||[], live=CHK_LISTS.indexOf(i.list)>=0; if(!l.length&&!live) return "";
+  var n=l.filter(function(c){return c.d;}).length;
+  return '<div class="eyebrow">Checklist'+(l.length?" \u00b7 "+n+"/"+l.length:"")+"</div>"+
+    (l.length?'<div class="ckl">'+l.map(function(c){
+      var body='<span class="ckb" aria-hidden="true">'+ICO.check+'</span><span class="ckt">'+esc(c.t)+"</span>";
+      return '<div class="ck'+(c.d?" on":"")+'">'+(live?
+        '<button class="ckmain" id="ck_'+esc(c.k)+'" role="checkbox" aria-checked="'+c.d+'" data-act="chk" data-id="'+esc(i.id)+'" data-v="'+esc(c.k)+'">'+body+"</button>"+
+        (c.d?"":'<button class="icon-btn" data-act="chkact" data-id="'+esc(i.id)+'" data-v="'+esc(c.k)+'" title="Trasforma in azione" aria-label="Trasforma in azione: '+esc(c.t)+'">'+ICO.out+"</button>")
+        :'<div class="ckmain">'+body+"</div>")+"</div>"; }).join("")+"</div>":"")+
+    (live?'<form id="v_chkf" class="arow new"><span class="dot sq" aria-hidden="true"></span>'+
+      '<input id="v_chk" placeholder="'+(l.length?"Aggiungi un\u2019altra voce\u2026":"Aggiungi una voce\u2026")+'" aria-label="Nuova voce della checklist" enterkeyhint="done" autocomplete="off"></form>'+
+      (l.length?'<p class="hint tip" style="margin-top:8px">La freccia trasforma una voce in un\u2019azione a s\u00e9. Per correggere o togliere le voci usa la matita.</p>':""):"");
+}
+function addChecks(id,lines){
+  var i=state.items.find(function(x){return x.id===id;}); if(!i||!lines.length) return;
+  var c=clone(i); setChecks(c,(c.checks||[]).concat(lines.map(function(t){ return {k:uid(),t:t,d:false}; }))); putDoc("items",c);
+}
+/* una voce piu' grande del previsto diventa un'azione da smistare: nel progetto, se c'e', altrimenti in arrivo */
+function checkToAction(id,k){
+  var i=state.items.find(function(x){return x.id===id;}), v=i&&(i.checks||[]).find(function(c){return c.k===k;}); if(!v) return;
+  var p=i.projectId?prj(i.projectId):null, inP=!!(p&&p.status!=="done");
+  withUndo(function(){ inBatch(function(){
+    putDoc("items",{id:uid(),title:v.t,note:"",list:inP?"project":"inbox",projectId:inP?p.id:"",areaId:inP?"":str(i.areaId),createdAt:Date.now()});
+    var c=clone(i); setChecks(c,c.checks.filter(function(x){return x.k!==k;})); putDoc("items",c);
+  }); },inP?"Ora \u00e8 un\u2019azione da smistare del progetto":"Ora \u00e8 in In arrivo");
+}
+/* testo scritto e non confermato: diventa una voce, non va perso */
+function flushChkDraft(){
+  if(!state.modal||state.modal.t!=="view") return;
+  var n=document.getElementById("v_chk"), t=n?n.value.trim():""; if(!t) return;
+  n.value=""; addChecks(state.modal.id,[t]);
+}
 /* i link nelle note diventano cliccabili; solo http/https, il resto resta testo */
 function linkify(t){
   t=str(t); var out="", last=0, m, re=/\b(?:https?:\/\/|www\.)[^\s<>"']+/gi;
@@ -2250,13 +2322,14 @@ function mView(){
     '<button class="icon-btn" data-act="edit" data-id="'+esc(i.id)+'" aria-label="Modifica">'+ICO.pen+"</button>"+
     '<button class="icon-btn" data-act="close" aria-label="Chiudi">'+ICO.x+"</button></div>"+
     '<div class="sbody"><div class="vtitle">'+esc(i.title)+"</div>"+
+    (i.checks?'<div class="cktop">'+checkBox(i)+"</div>":"")+      // si spunta spesso: subito sotto il titolo; vuota, in fondo
     (rows.length?'<dl class="vgrid">'+rows.join("")+"</dl>":"")+
     (i.list==="calendar"||(i.list==="next"&&i.date)?
       (i.date?'<button class="btn full" data-act="gcal" data-id="'+esc(i.id)+'" style="margin-bottom:4px">'+ICO.cal+" Apri in Google Calendar</button>"+
               '<p class="hint" style="margin-bottom:12px">Crea un evento da confermare in Calendar, per ricevere la notifica. \u00c8 una copia: non segue le modifiche fatte poi qui.</p>'
              :'<button class="btn full" disabled aria-disabled="true" style="opacity:.45;margin-bottom:4px">'+ICO.cal+" Apri in Google Calendar</button>"+
               '<p class="hint" style="margin-bottom:12px">Serve una data: impostala con la matita.</p>'):"")+
-    (i.note?'<div class="vnote">'+linkify(i.note)+"</div>":"")+"</div>";
+    (i.note?'<div class="vnote">'+linkify(i.note)+"</div>":"")+(i.checks?"":checkBox(i))+"</div>";
 }
 
 /* --- Google Calendar: copia indipendente, solo su richiesta esplicita ---
@@ -2274,6 +2347,7 @@ function gcalInfo(i){
   var p=i.projectId?prj(i.projectId):null, ar=p&&p.areaId?state.areas.find(function(a){return a.id===p.areaId;}):null;
   var title=(i.list==="next"?"Scadenza: ":"")+i.title, det=[], ctxl=[];
   if(i.note) det.push(i.note);
+  if(i.checks) det.push(checksText(i));
   if(p) ctxl.push("Progetto: "+p.title); if(ar) ctxl.push("Area: "+ar.title); if(ctxl.length) det.push(ctxl.join("\n"));
   det.push("Copia creata da FlowGTD: non si aggiorna se modifichi l\u2019azione nell\u2019app.");
   var d=parseD(i.date), longD=d.toLocaleDateString("it-IT",{weekday:"long",day:"numeric",month:"long"});
@@ -2344,6 +2418,7 @@ function mEdit(){
   return sheetHead("Modifica")+'<div class="sbody">'+
    '<label class="f"><div class="lb">Azione</div><input class="t" id="e_title" value="'+esc(i.title)+'"></label>'+
    '<label class="f"><div class="lb">Note</div><textarea class="t" id="e_note">'+esc(i.note||"")+"</textarea></label>"+
+   fg(i.list,"chk",actRows("e"))+
    (done?'<label class="f"><div class="lb">Stato</div><div class="t" style="background:var(--line2)">Completata'+
        (i.doneAt?" il "+esc(new Date(i.doneAt).toLocaleDateString("it-IT",{day:"numeric",month:"long",year:"numeric"})):"")+
        '</div></label><p class="hint" style="margin-top:-8px">Correggere titolo o note non la riapre: per riaprirla usa la spunta nella lista.</p>'
@@ -2427,28 +2502,38 @@ function mNewPrj(){
    '<p class="hint">Scrivile senza filtrare: Invio per passare alla successiva, e se incolli un elenco ogni riga diventa un\u2019azione. Finiscono in \u00abDa smistare\u00bb dentro il progetto e subito dopo le smisti una a una.</p>'+
    "</div>"+'<div class="sfoot"><button class="btn pri full" data-act="np_save">Crea progetto</button></div>';
 }
-/* --- righe delle azioni del nuovo progetto (dal pulsante "np" e dal chiarimento "w") ---
+/* --- righe delle azioni del nuovo progetto (dal pulsante "np" e dal chiarimento "w")
+   e della checklist (inserimento "a", modifica "e") ---
    Una casella per azione; in fondo ne resta sempre una vuota. Il testo vive in acts (nella scheda
    o nel chiarimento), cosi' un ridisegno della scheda non perde righe. Mentre scrivi la casella
    non viene ridisegnata (le tastiere che compongono, come Gboard, non perdono lettere):
    la riga nuova in fondo si aggiunge a parte. */
-function actOwner(pre){ return pre==="w"?(state.wiz&&state.wiz.d):state.modal; }
+function actOwner(pre){ return pre==="w"?(state.wiz&&state.wiz.d):pre==="e"?state.draft:pre==="a"?state.add:state.modal; }
+function isChk(pre){ return pre==="e"||pre==="a"; }
+/* un elenco incollato arriva spesso con trattini, pallini o caselle: nella checklist non servono */
+function chkLine(x){ return x.replace(/^\s*(?:(?:[-*\u2022]|\[[ xX]?\]|[\u2610\u2611])\s+)+/,"").trim(); }
+function checksFrom(pre){ return actsOf(pre).map(function(r){ return {k:r.id||uid(),t:r.t,d:!!r.d}; }); }
+/* checklist -> righe modificabili, con quella vuota in fondo */
+function rowsFrom(o,checks){ o.actsK=0; o.acts=(checks||[]).map(function(c){ return {k:++o.actsK,t:c.t,d:!!c.d,id:c.k}; });
+  o.acts.push({k:++o.actsK,t:""}); return o; }
 function actNew(pre){ var o=actOwner(pre); o.actsK=(o.actsK||0)+1; return {k:o.actsK,t:""}; }
 function actsOf(pre){ var o=actOwner(pre); if(!o) return [];
   if(!o.acts||!o.acts.length) o.acts=[actNew(pre)]; return o.acts; }
 function actTexts(pre){ var out=[];
   actsOf(pre).forEach(function(r){ r.t.split(/\n/).forEach(function(x){ x=x.trim(); if(x) out.push(x); }); });
   return out; }
-function actCountTxt(n){ return n?"\u00b7 "+n:"(facoltative)"; }
+function actCountTxt(n,pre){ return n?"\u00b7 "+n:isChk(pre)?"(facoltativa)":"(facoltative)"; }
 function actRow(pre,r,i,last){
-  return '<div class="arow'+(last?" new":"")+'"><span class="dot" aria-hidden="true"></span>'+
+  var ck=isChk(pre);
+  return '<div class="arow'+(last?" new":"")+'"><span class="dot'+(ck?" sq":"")+(ck&&r.d?" on":"")+'" aria-hidden="true">'+(ck&&r.d?ICO.check:"")+'</span>'+
     '<input id="'+pre+'_a'+r.k+'" data-arow="'+pre+'" data-k="'+r.k+'" value="'+esc(r.t)+'" placeholder="'+
-      (i?"Aggiungi un\u2019altra azione\u2026":"Prima azione, comincia con un verbo\u2026")+'" aria-label="Azione '+(i+1)+'" enterkeyhint="next" autocomplete="off">'+
-    '<button class="icon-btn" type="button" data-act="arow_del" data-v="'+pre+'" data-id="'+r.k+'" aria-label="Togli questa azione" tabindex="-1">'+ICO.x+"</button></div>";
+      (ck?(i?"Aggiungi un\u2019altra voce\u2026":"Aggiungi una voce\u2026")
+         :(i?"Aggiungi un\u2019altra azione\u2026":"Prima azione, comincia con un verbo\u2026"))+'" aria-label="'+(ck?"Voce ":"Azione ")+(i+1)+'" enterkeyhint="next" autocomplete="off">'+
+    '<button class="icon-btn" type="button" data-act="arow_del" data-v="'+pre+'" data-id="'+r.k+'" aria-label="'+(ck?"Togli questa voce":"Togli questa azione")+'" tabindex="-1">'+ICO.x+"</button></div>";
 }
 function actRows(pre){
   var a=actsOf(pre);
-  return '<div class="f"><div class="lb">Azioni del progetto <span id="'+pre+'_acount">'+actCountTxt(actTexts(pre).length)+"</span></div>"+
+  return '<div class="f"><div class="lb">'+(isChk(pre)?"Checklist":"Azioni del progetto")+' <span id="'+pre+'_acount">'+actCountTxt(actTexts(pre).length,pre)+"</span></div>"+
     '<div class="arows" id="'+pre+'_arows">'+a.map(function(r,i){ return actRow(pre,r,i,i===a.length-1); }).join("")+"</div></div>";
 }
 function actFocus(pre,k,atStart){ var e=document.getElementById(pre+"_a"+k); if(!e) return;
@@ -2464,7 +2549,7 @@ function actInput(inp){
     if(box){ if(box.lastElementChild) box.lastElementChild.classList.remove("new");
       box.insertAdjacentHTML("beforeend",actRow(pre,r,a.length-1,true)); }
   }
-  var c=document.getElementById(pre+"_acount"); if(c) c.textContent=actCountTxt(actTexts(pre).length);
+  var c=document.getElementById(pre+"_acount"); if(c) c.textContent=actCountTxt(actTexts(pre).length,pre);
 }
 function actRemove(pre,k){
   var a=actsOf(pre), i=a.findIndex(function(r){ return r.k===k; });
@@ -2485,9 +2570,10 @@ function actKey(e){
 function actPaste(e){
   var inp=e.target, txt=(e.clipboardData||window.clipboardData).getData("text")||"";
   if(!/\n/.test(txt)) return;                                // una riga sola: incolla normale
-  var lines=txt.split(/\r?\n/).map(function(x){ return x.trim(); }).filter(Boolean); if(!lines.length) return;
+  var pre=inp.getAttribute("data-arow");
+  var lines=txt.split(/\r?\n/).map(function(x){ return isChk(pre)?chkLine(x):x.trim(); }).filter(Boolean); if(!lines.length) return;
   e.preventDefault();
-  var pre=inp.getAttribute("data-arow"), a=actsOf(pre), i=actIdx(inp); if(i<0) return;
+  var a=actsOf(pre), i=actIdx(inp); if(i<0) return;
   var v=inp.value, s=inp.selectionStart==null?v.length:inp.selectionStart, en=inp.selectionEnd==null?v.length:inp.selectionEnd;
   a[i].t=v.slice(0,s)+lines[0]+v.slice(en); inp.value=a[i].t;
   var add=lines.slice(1).map(function(x){ var r=actNew(pre); r.t=x; return r; });
@@ -2502,7 +2588,11 @@ document.addEventListener("keydown",function(e){
   if(e.key==="Enter"&&!e.isComposing&&(t.id==="np_title"||t.id==="w_pname")){  // dal nome si scende alla prima azione
     var pre=t.id==="np_title"?"np":"w", a=actsOf(pre); if(a[0]){ e.preventDefault(); actFocus(pre,a[0].k); } }
 });
-document.addEventListener("paste",function(e){ if(e.target&&e.target.getAttribute&&e.target.getAttribute("data-arow")) actPaste(e); });
+document.addEventListener("paste",function(e){
+  if(e.target&&e.target.id==="v_chk"){                        // elenco incollato: una voce per riga
+    var tx=(e.clipboardData||window.clipboardData).getData("text")||""; if(!/\n/.test(tx)) return;
+    e.preventDefault(); addChecks(state.modal.id,tx.split(/\r?\n/).map(chkLine).filter(Boolean)); refocus("v_chk"); return; }
+  if(e.target&&e.target.getAttribute&&e.target.getAttribute("data-arow")) actPaste(e); });
 
 function askNextAction(p){
   var cur=prj(p.id); if(!cur||cur.status!=="active"||activeOf(p.id).length) return;
@@ -2536,7 +2626,7 @@ function searchAll(q){
   var words=norm(q).split(/\s+/).filter(Boolean); if(!words.length) return null;
   var hit=function(parts){ var t=norm(parts.filter(Boolean).join(" ")); return words.every(function(w){return t.indexOf(w)>=0;}); };
   var items=state.items.filter(function(i){ var p=i.projectId?prj(i.projectId):null;
-    return hit([i.title,i.note,i.context,p&&p.title]); });
+    return hit([i.title,i.note,i.context,p&&p.title].concat((i.checks||[]).map(function(c){return c.t;}))); });
   var projects=state.projects.filter(function(p){ var a=areaOf(p); return hit([p.title,p.outcome,a&&a.title]); });
   var arch=[], seen={};
   state.archive.forEach(function(a){ (a.entries||[]).forEach(function(e){
@@ -2692,6 +2782,8 @@ document.addEventListener("submit",function(e){
   if(e.target.id==="sf"){e.preventDefault();var s=document.getElementById("si");
     var v=s.value.trim(); if(v){ if(v[0]!=="@")v="@"+v;
       if(state.config.contexts.indexOf(v)<0)state.config.contexts.push(v); s.value=""; putConfig(); }}
+  if(e.target.id==="v_chkf"){e.preventDefault();var ck=document.getElementById("v_chk");
+    var ct=ck.value.trim(); if(ct){ck.value="";addChecks(state.modal.id,[ct]);refocus("v_chk");}}
   if(e.target.id==="p_addf"){e.preventDefault();var n=document.getElementById("p_add");
     var nt=n.value.trim(); if(nt){n.value="";putDoc("items",{id:uid(),title:nt,list:"project",projectId:state.modal.id,
       createdAt:Date.now()});refocus("p_add");}}
@@ -2749,7 +2841,7 @@ document.addEventListener("click",function(ev){
     var keep={t:val("a_title"),n:val("a_note"),d:val("a_date"),s:val("a_start"),c:val("a_ctx")};
     var pidK=state.modal.pid||"";
     var keepPrj=val("a_prj"), keepArea=val("a_area");
-    state.add={time:state.add&&state.add.time||null,energy:null};
+    state.add={time:state.add&&state.add.time||null,energy:null,acts:state.add&&state.add.acts,actsK:state.add&&state.add.actsK};
     open({t:"add",list:"calendar",pid:pidK});
     put0("a_prj",keepPrj); put0("a_area",keepArea);
     var put=function(id,v){ var x=document.getElementById(id); if(x&&v) x.value=v; };
@@ -2767,6 +2859,7 @@ document.addEventListener("click",function(ev){
     if(L==="calendar"&&!val("a_date")){ toast("Il calendario richiede una data"); return; }
     var o={id:uid(),title:ti,note:val("a_note"),list:L,createdAt:Date.now()};
     // si salva esattamente cio' che il modulo di quella lista mostra
+    if(hasF(L,"chk")) o.checks=checksFrom("a");             // sanitize toglie le caselle vuote
     if(hasF(L,"ctx")) o.context=val("a_ctx");
     if(hasF(L,"prj")) o.projectId=val("a_prj");
     if(hasF(L,"area")) o.areaId=val("a_area");
@@ -2787,6 +2880,9 @@ document.addEventListener("click",function(ev){
   if(a==="edit"){open({t:"edit",id:id,fromView:!!(state.modal&&state.modal.t==="view")});return;}
   if(a==="openprj"){open({t:"prj",id:id,fromSearch:!!(state.modal&&state.modal.t==="search")});return;}
   if(a==="newprj"){open({t:"newprj"});return;}
+  if(a==="chk"){ var ki=state.items.find(function(x){return x.id===id;}); if(!ki)return;
+    var kc=clone(ki); (kc.checks||[]).forEach(function(c){ if(c.k===v) c.d=!c.d; }); putDoc("items",kc); return; }
+  if(a==="chkact"){ checkToAction(id,v); return; }
   if(a==="arow_del"){ var nx=actRemove(v,+id); if(nx) actFocus(v,nx.k); return; }
   if(a==="toggle"){var it=state.items.find(function(x){return x.id===id;});
     if(it) withUndo(function(){ completeItem(it); }, it.list==="done"?"Riaperta":"Completata"); return;}
@@ -2828,6 +2924,8 @@ document.addEventListener("click",function(ev){
     if(w.busy) return; w.busy=true;                        // doppio tocco: un solo progetto
     var pn=val("w_pname")||w.d.title;
     var more=actTexts("w"), pid=uid(), deps=["projects/"+pid], note=w.d.note;
+    var src=state.items.find(function(x){return x.id===w.id;});
+    note=[note,src&&src.checks?checksText({checks:src.checks.filter(function(c){return c.d;})}):""].filter(Boolean).join("\n\n");
     inBatch(function(){
       putDoc("projects",{id:pid,title:pn,outcome:w.d.outcome,status:"active",createdAt:Date.now()});
       addPlanned(pid,more);
@@ -2904,7 +3002,8 @@ document.addEventListener("click",function(ev){
       readRec(c3,i3);
     }
     if(state.draft&&i3.list!=="reference"){ c3.time=state.draft.time||null; c3.energy=state.draft.energy||null;
-      if(state.draft.focus) c3.focus=true; else delete c3.focus; }
+      if(state.draft.focus) c3.focus=true; else delete c3.focus;
+      setChecks(c3,checksFrom("e")); }
     if(c3.list==="calendar"&&!c3.date){ toast("Il calendario richiede una data"); return; }
     var dropped=normalizeDates(c3);
     var back=state.modal.fromView?{t:"view",id:c3.id}:null;
